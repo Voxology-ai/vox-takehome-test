@@ -1,0 +1,16 @@
+# dependencies / build
+node_modules/
+dist/
+
+# secrets — never commit API keys
+.env
+.env.local
+.env.*.local
+
+# misc
+*.log
+.DS_Store
+
+# Interviewer materials — untracked by design so they can never leak into a
+# repo or template shared with candidates. Keep a private copy elsewhere.
+interviewer-only/
