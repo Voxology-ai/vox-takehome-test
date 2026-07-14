@@ -28,6 +28,7 @@ import * as elevenlabs from '@livekit/agents-plugin-elevenlabs';
 import * as silero from '@livekit/agents-plugin-silero';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
+import { PRACTICE_DIRECTORY } from './practice.js';
 
 dotenv.config({ path: ['.env.local', '.env'], quiet: true });
 
@@ -84,6 +85,28 @@ const listAppointmentTypes = llm.tool({
   },
 });
 
+/**
+ * A second read-only example tool for the candidate-owned practice directory.
+ * It intentionally exposes public facts, not routing decisions: candidates
+ * still need to design persona/intent routing, policy checks, and state.
+ */
+const getPracticeInformation = llm.tool({
+  description:
+    'Get the clinic locations, public hours, phone numbers, and provider directory. Use only for practice-information questions or to ground a location/provider clarification.',
+  execute: async () => ({
+    name: PRACTICE_DIRECTORY.name,
+    timezone: PRACTICE_DIRECTORY.timezone,
+    locations: PRACTICE_DIRECTORY.locations,
+    providers: PRACTICE_DIRECTORY.providers.map((provider) => ({
+      id: provider.id,
+      displayName: provider.displayName,
+      specialty: provider.specialty,
+      locationId: provider.locationId,
+      directSchedulingAvailable: provider.schedulingApiName !== null,
+    })),
+  }),
+});
+
 export default defineAgent({
   prewarm: async (proc: JobProcess) => {
     // Loaded once per worker process, shared across calls.
@@ -92,24 +115,35 @@ export default defineAgent({
 
   entry: async (ctx: JobContext) => {
     const agent = voice.Agent.create({
-      // STARTER PROMPT — the conversation design is yours. Replace or extend
-      // this to implement the full call flow in the README: identify the
-      // caller, learn what they need, offer real availability, confirm, book,
-      // and recover gracefully when the scheduling API says no.
+      // GLOBAL STARTER PROMPT — the prompt architecture is yours. Keep global
+      // voice/safety rules separate from an explicit persona + intent router
+      // and distinct workflow instructions for schedule, reschedule, cancel,
+      // prescription refill, and general information. See
+      // docs/PRACTICE_RULES.md. A single giant prompt is intentionally not
+      // supplied because designing testable handoffs and state is part of the
+      // exercise.
       instructions: `You are the friendly front-desk voice assistant for Northwind Clinic, a
-medical clinic in Chicago, open Monday through Friday, 8 AM to 5 PM Central.
+two-location medical practice in Chicago.
 
 You are on a live phone call. Keep replies short and natural: plain spoken
 sentences, no markdown, no bullet points, no emoji. Never read out raw ids,
 ISO timestamps, or JSON — say dates and times the way a person would.
 
-Only discuss clinic matters: appointments and clinic information. Politely
-steer anything else back to scheduling. Never invent availability or medical
-advice.`,
+Identify whether the caller is a patient or is calling from a provider, clinic,
+or company, and determine whether they need scheduling, rescheduling,
+cancellation, a prescription refill, general information, or a human transfer.
+Ask only for information the active workflow still needs.
+
+Only discuss clinic matters. Never invent availability, locations, providers,
+transfer success, refill approval, or medical advice. If a caller describes a
+credible emergency, stop routine workflows and tell them to call 911 or go to
+the nearest emergency room.`,
       tools: {
         listAppointmentTypes,
+        getPracticeInformation,
         // TODO(candidate): verifyPatient, registerPatient, listAvailability,
-        // bookAppointment, ... — see docs/API.md for the contract.
+        // bookAppointment, appointmentRepository, submitRefillTask,
+        // transferCall, ... — see docs/API.md and docs/PRACTICE_RULES.md.
       },
     });
 
@@ -129,8 +163,12 @@ advice.`,
       tts: new elevenlabs.TTS({ model: 'eleven_flash_v2_5' }),
     });
 
-    // Useful for the observability/latency bonus: per-turn metrics events.
+    // Required evidence for the latency/cost tradeoff: collect per-turn model
+    // metrics and aggregate usage without logging transcript or patient data.
+    // Metrics include EOU/transcription delay, LLM TTFT/tokens, and TTS
+    // TTFB/characters. Tool durations should be logged separately.
     // session.on(voice.AgentSessionEventTypes.MetricsCollected, (ev) => { ... });
+    // session.on(voice.AgentSessionEventTypes.SessionUsageUpdated, (ev) => { ... });
 
     await session.start({ agent, room: ctx.room });
     await ctx.connect();
