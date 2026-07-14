@@ -295,8 +295,6 @@ or adapters so unit tests can reset state. Do not add new endpoints to `src/back
   you must understand and be able to defend every line you submit (the review
   interview digs in; "the AI wrote it" is a failing answer), and you disclose in
   `NOTES.md` what you used and how you verified its output.
-- **Git history matters.** Work in small, meaningful commits — we read them to see how
-  you got there, not just where you landed.
 - **Keep it private.** Don't publish the repo or your solution publicly.
 - **Secrets stay out of the repo.** `.env.local` is already gitignored; a committed
   API key is an automatic red flag.
@@ -334,11 +332,7 @@ your code and decisions together, and extend a scenario or two live.
 2. Fill in [`NOTES.md`](NOTES.md) — architecture, decisions, failure design, AI-tool
    disclosure, time spent, what you'd ship next, the two-configuration comparison, and
    an accuracy/latency/style/cost scorecard with assumptions.
-3. Record a short demo (5–7 min, screen + audio — QuickTime/Loom is fine) showing a
-   **location-aware happy-path booking**, **one non-scheduling route** (provider transfer
-   or refill), and **one failure recovery** (the `_full` decoy or backend-down case).
-   Show or include the corresponding latency/usage summary. Link or include it.
-4. Quick self-check: fresh clone, `npm install && npm test && npm run typecheck` all
+3. Quick self-check: fresh clone, `npm install && npm test && npm run typecheck` all
    green; no secrets in history; README steps still work on your machine.
 
 Good luck — build the agent you'd want to reach when you call a clinic. 🎙️
